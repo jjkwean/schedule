@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>공유 일정관리 (일간 · 주간 · 월간)</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --editing-bg: #fffbeb;
+      --editing-border: #d97706;
+      --highlight-bg: #fde047;
+      --highlight-text: #1e293b;
+      --success: #059669;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .title-group h1 { margin: 0; font-size: 1.2rem; }
+    .title-group p { margin: 2px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .sync-badge {
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 10px;
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, input, select {
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      background: var(--surface);
+      color: var(--text);
+    }
+    button { cursor: pointer; transition: 0.15s ease; }
+    button:hover { background: #f1f5f9; }
+    button.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    button.primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    button.primary:hover { background: var(--primary-hover); }
+    button.secondary {
+      background: #f8fafc;
+      color: var(--text);
+      font-weight: 500;
+    }
+    button.danger { color: var(--danger); border-color: #fecaca; background: #fef2f2; }
+
+    .container {
+      max-width: 1200px;
+      margin: 20px auto;
+      padding: 0 16px 40px;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 860px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .panel.editing {
+      background: var(--editing-bg);
+      border-color: var(--editing-border);
+    }
+    .panel h2 { margin: 0 0 12px; font-size: 1rem; }
+    .form-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .form-field label { font-size: 0.85rem; color: var(--muted); font-weight: 500; }
+    .form-actions { display: flex; gap: 8px; }
+    .form-actions button { flex: 1; }
+
+    /* 태그 요약 배지 바 */
+    .tag-summary-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .tag-chips-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .summary-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      background: #f1f5f9;
+      color: var(--text);
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .summary-chip:hover { filter: brightness(0.97); }
+    .summary-chip.tag-work { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .summary-chip.tag-personal { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    .summary-chip.tag-important { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    .summary-chip.tag-etc { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+    .summary-chip.selected {
+      box-shadow: 0 0 0 2px var(--text);
+    }
+    .summary-count {
+      background: rgba(255, 255, 255, 0.88);
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+    .period-completion-pill {
+      display: inline-flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 215px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .completion-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .done-stat { color: #047857; }
+    .remain-stat { color: #1d4ed8; }
+    .rate-stat { color: var(--text); font-weight: 700; }
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--success);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* 검색 및 필터 바 */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+    }
+    .search-group {
+      display: flex;
+      flex: 1 1 280px;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .search-group input {
+      flex: 1;
+      min-width: 160px;
+      background: var(--surface);
+    }
+    .search-group select {
+      background: var(--surface);
+      min-width: 115px;
+    }
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.86rem;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+    .checkbox-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .cal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .cal-title { font-size: 1.1rem; font-weight: 700; }
+
+    /* 일간 뷰 미니 주간 바 */
+    .mini-week-wrapper { margin-bottom: 14px; }
+    .mini-week-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      min-height: 28px;
+    }
+    .mini-week-hint { font-size: 0.75rem; color: var(--muted); }
+    button.mini-tag-reset-btn {
+      padding: 4px 10px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-color: #bfdbfe;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    button.mini-tag-reset-btn:hover { background: #dbeafe; color: #1e40af; }
+    .mini-week-bar {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+    @media (max-width: 720px) {
+      .mini-week-bar { grid-template-columns: repeat(4, 1fr); }
+    }
+    @media (max-width: 440px) {
+      .mini-week-bar { grid-template-columns: repeat(2, 1fr); }
+    }
+    .mini-day-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 6px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+    }
+    .mini-day-btn:hover { background: #eff6ff; border-color: #bfdbfe; }
+    .mini-day-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .mini-day-btn.is-today:not(.active) {
+      border-color: var(--primary);
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+    .mini-day-top { display: flex; align-items: center; gap: 4px; font-weight: 700; }
+    .mini-tag-dots {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 12px;
+      flex-wrap: wrap;
+    }
+    button.mini-tag-dot {
+      width: 9px;
+      height: 9px;
+      min-width: 9px;
+      min-height: 9px;
+      padding: 0;
+      border-radius: 999px;
+      border: 1px solid rgba(15, 23, 42, 0.16);
+      display: inline-block;
+      line-height: 0;
+      transform: scale(1);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    button.mini-tag-dot:hover { transform: scale(1.25); }
+    button.mini-tag-dot.tag-work { background: #2563eb; }
+    button.mini-tag-dot.tag-personal { background: #059669; }
+    button.mini-tag-dot.tag-important { background: #dc2626; }
+    button.mini-tag-dot.tag-etc { background: #7c3aed; }
+    .mini-day-btn.active button.mini-tag-dot {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85);
+    }
+    button.mini-tag-dot.is-selected {
+      transform: scale(1.3);
+      box-shadow: 0 0 0 2px var(--text);
+    }
+    .mini-day-btn.active button.mini-tag-dot.is-selected {
+      box-shadow: 0 0 0 2px #ffffff;
+    }
+    .mini-tag-count-badge {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .mini-tag-count-badge.tag-work { background: #dbeafe; color: #1d4ed8; border-color: #bfdbfe; }
+    .mini-tag-count-badge.tag-personal { background: #d1fae5; color: #047857; border-color: #a7f3d0; }
+    .mini-tag-count-badge.tag-important { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+    .mini-tag-count-badge.tag-etc { background: #ede9fe; color: #6d28d9; border-color: #ddd6fe; }
+    .mini-day-btn.active .mini-tag-count-badge { background: rgba(255, 255, 255, 0.92); }
+    .mini-day-badge {
+      font-size: 0.65rem;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .mini-day-btn.active .mini-day-badge {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+
+    /* 월간 그리드 */
+    .month-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      border-top: 1px solid var(--border);
+      border-left: 1px solid var(--border);
+    }
+    .dow {
+      background: #f8fafc;
+      padding: 8px;
+      text-align: center;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .day-cell {
+      min-height: 105px;
+      padding: 6px;
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+    .day-cell:hover { background: #f8fafc; }
+    .day-cell.other-month { background: #f8fafc; color: #94a3b8; }
+    .day-cell.other-month:hover { background: #f1f5f9; }
+    .day-cell.today .day-num {
+      background: var(--primary);
+      color: #fff;
+      border-radius: 999px;
+      padding: 2px 7px;
+    }
+    .day-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      margin-bottom: 4px;
+    }
+    .day-num { font-size: 0.82rem; font-weight: 600; display: inline-block; }
+    .day-counts {
+      font-size: 0.66rem;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+      background: #f1f5f9;
+      border-radius: 999px;
+      padding: 1px 6px;
+    }
+
+    /* 주간 그리드 */
+    .week-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 720px) {
+      .week-grid { grid-template-columns: 1fr; }
+    }
+    .week-col {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      min-height: 220px;
+      background: #fcfdff;
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .week-col:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .week-col-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 6px 8px;
+      margin: -2px -2px 8px;
+      border-radius: 7px;
+      border-bottom: 1px solid var(--border);
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .week-col:hover .week-col-head { background: #eff6ff; color: var(--primary); }
+
+    /* 일간 리스트 */
+    .day-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .event-item {
+      background: #eff6ff;
+      border-left: 3px solid #2563eb;
+      border-radius: 6px;
+      padding: 6px 8px;
+      margin-top: 4px;
+      font-size: 0.82rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+      cursor: default;
+    }
+    .event-item.tag-work { background: #eff6ff; border-left-color: #2563eb; }
+    .event-item.tag-personal { background: #ecfdf5; border-left-color: #059669; }
+    .event-item.tag-important { background: #fef2f2; border-left-color: #dc2626; }
+    .event-item.tag-etc { background: #f5f3ff; border-left-color: #7c3aed; }
+
+    .tag-badge {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+    .tag-badge.tag-work { background: #dbeafe; color: #1d4ed8; }
+    .tag-badge.tag-personal { background: #d1fae5; color: #047857; }
+    .tag-badge.tag-important { background: #fee2e2; color: #b91c1c; }
+    .tag-badge.tag-etc { background: #ede9fe; color: #6d28d9; }
+
+    .event-item.done { opacity: 0.55; text-decoration: line-through; }
+    .event-meta { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+    .event-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+    .event-actions button { padding: 2px 6px; font-size: 0.72rem; }
+    .status-bar { font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
+
+    mark.search-highlight {
+      background: var(--highlight-bg);
+      color: var(--highlight-text);
+      padding: 0 2px;
+      border-radius: 3px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-group">
+      <h1>공유 일정관리</h1>
+      <p>클라우드 서버에 실시간 저장되어 같은 주소를 여는 모든 사용자가 함께 봅니다.</p>
+    </div>
+    <div class="header-meta">
+      <span class="sync-badge" id="header-status-badge">서버 연결 확인 중...</span>
+      <div class="controls">
+        <button id="btn-day" onclick="setView('day')">일간</button>
+        <button id="btn-week" onclick="setView('week')">주간</button>
+        <button id="btn-month" class="active" onclick="setView('month')">월간</button>
+        <button onclick="loadSchedules()">새로고침</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <aside class="panel" id="form-panel">
+      <h2 id="form-title">새 일정 등록</h2>
+      <form id="schedule-form" onsubmit="handleSubmit(event)">
+        <div class="form-field">
+          <label for="date">날짜</label>
+          <input type="date" id="date" required />
+        </div>
+        <div class="form-field">
+          <label for="time">시간 (선택)</label>
+          <input type="time" id="time" />
+        </div>
+        <div class="form-field">
+          <label for="tag">색상 태그</label>
+          <select id="tag">
+            <option value="work">파랑 · 업무</option>
+            <option value="personal">초록 · 개인</option>
+            <option value="important">빨강 · 중요</option>
+            <option value="etc">보라 · 기타</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="author">작성자 (선택)</label>
+          <input type="text" id="author" placeholder="예: 홍길동" maxlength="20" />
+        </div>
+        <div class="form-field">
+          <label for="title">일정 내용</label>
+          <input type="text" id="title" placeholder="예: 주간 팀 미팅" required maxlength="100" />
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="primary" id="submit-btn">서버에 일정 저장</button>
+          <button type="button" class="secondary" id="cancel-edit-btn" style="display:none;" onclick="cancelEdit()">취소</button>
+        </div>
+      </form>
+      <div class="status-bar" id="status-text">서버 연결 확인 중...</div>
+    </aside>
+
+    <main class="panel">
+      <div class="tag-summary-bar" aria-label="태그별 일정 개수 및 기간 내 완료 현황">
+        <div class="tag-chips-group" id="tag-summary-bar"></div>
+        <div class="period-completion-pill" id="period-completion-summary">
+          <div class="completion-row">
+            <span>월간 기간</span>
+            <span>
+              <span class="done-stat">완료 0건</span>
+              <span>·</span>
+              <span class="remain-stat">남음 0건</span>
+              <span class="rate-stat">(0%)</span>
+            </span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="search-group">
+          <select id="tag-filter" onchange="handleTagFilterChange(this.value)" aria-label="색상 태그 필터">
+            <option value="all">전체 태그</option>
+            <option value="work">업무 (파랑)</option>
+            <option value="personal">개인 (초록)</option>
+            <option value="important">중요 (빨강)</option>
+            <option value="etc">기타 (보라)</option>
+          </select>
+          <input
+            type="search"
+            id="search-input"
+            placeholder="키워드 검색 (일정 내용, 태그, 작성자, 날짜, 시간)"
+            oninput="handleSearchInput(this.value)"
+          />
+          <button type="button" class="secondary" onclick="resetFilters()">초기화</button>
+        </div>
+        <label class="checkbox-label">
+          <input type="checkbox" id="hide-done" onchange="handleHideDoneChange(this.checked)" />
+          <span>완료된 일정 숨기기</span>
+        </label>
+      </div>
+
+      <div class="cal-header">
+        <div style="display:flex; gap:6px;">
+          <button onclick="movePeriod(-1)">이전</button>
+          <button onclick="goToday()">오늘</button>
+          <button onclick="movePeriod(1)">다음</button>
+        </div>
+        <div class="cal-title" id="period-label"></div>
+      </div>
+      <div id="calendar-view"></div>
+    </main>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      doc,
+      getDocs,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    // =========================================================================
+    // [필수 설정] 아래 6줄을 Firebase 콘솔에서 복사한 본인의 값으로 바꾸세요!
+    // =========================================================================
+    const firebaseConfig = {
+  	 apiKey: "AIzaSyCtxPLKU2D8FhqE6PWFEiptNHCc7lSSpBE",
+  	 authDomain: "sharedschedule-589a8.firebaseapp.com",
+  	 projectId: "sharedschedule-589a8",
+  	 storageBucket: "sharedschedule-589a8.firebasestorage.app",
+   	messagingSenderId: "28886206317",
+   	appId: "1:28886206317:web:906195901fabd0fbf5bc64"
+    };
+    // =========================================================================
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const schedulesCol = collection(db, "schedules");
+
+    const TAG_META = {
+      work: { label: '업무', className: 'tag-work' },
+      personal: { label: '개인', className: 'tag-personal' },
+      important: { label: '중요', className: 'tag-important' },
+      etc: { label: '기타', className: 'tag-etc' }
+    };
+
+    const TAG_KEYS = ['work', 'personal', 'important', 'etc'];
+
+    function normalizeTag(tag) {
+      return TAG_META[tag] ? tag : 'work';
+    }
+
+    let viewMode = 'month';
+    let cursorDate = new Date();
+    let schedules = [];
+    let editingId = null;
+    let searchKeyword = '';
+    let selectedTagFilter = 'all';
+    let hideDone = false;
+    let lastSyncLabel = '연결 대기 중';
+
+    function toYMD(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function parseYMDToLocalDate(ymd) {
+      const parts = String(ymd || '').split('-').map(Number);
+      if (parts.length !== 3 || parts.some(Number.isNaN)) return new Date();
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+
+    document.getElementById('date').value = toYMD(new Date());
+
+    function getActivePeriodRange() {
+      if (viewMode === 'day') {
+        const ymd = toYMD(cursorDate);
+        return { startYmd: ymd, endYmd: ymd };
+      }
+      if (viewMode === 'week') {
+        const start = new Date(cursorDate);
+        start.setDate(start.getDate() - start.getDay());
+        const end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        return { startYmd: toYMD(start), endYmd: toYMD(end) };
+      }
+      const year = cursorDate.getFullYear();
+      const month = cursorDate.getMonth();
+      const firstDay = new Date(year, month, 1);
+      const lastDay = new Date(year, month + 1, 0);
+      return { startYmd: toYMD(firstDay), endYmd: toYMD(lastDay) };
+    }
+
+    function isInActivePeriod(ymd) {
+      if (!ymd) return false;
+      const { startYmd, endYmd } = getActivePeriodRange();
+      return ymd >= startYmd && ymd <= endYmd;
+    }
+
+    function getPeriodCompletionStats() {
+      let doneCount = 0;
+      let remainCount = 0;
+      for (const s of schedules) {
+        if (!isInActivePeriod(s.date)) continue;
+        if (s.done) doneCount += 1;
+        else remainCount += 1;
+      }
+      const totalPeriodCount = doneCount + remainCount;
+      const completionRate = totalPeriodCount > 0
+        ? Math.round((doneCount / totalPeriodCount) * 100)
+        : 0;
+      return { doneCount, remainCount, totalPeriodCount, completionRate };
+    }
+
+    function getDayCompletionSummary(evs) {
+      let doneCount = 0;
+      let remainCount = 0;
+      for (const ev of evs) {
+        if (ev.done) doneCount += 1;
+        else remainCount += 1;
+      }
+      return { doneCount, remainCount, totalCount: doneCount + remainCount };
+    }
+
+    function getTagCounts() {
+      const total = { work: 0, personal: 0, important: 0, etc: 0 };
+      const period = { work: 0, personal: 0, important: 0, etc: 0 };
+      let periodAll = 0;
+
+      for (const s of schedules) {
+        const key = normalizeTag(s.tag);
+        total[key] += 1;
+        if (isInActivePeriod(s.date)) {
+          period[key] += 1;
+          periodAll += 1;
+        }
+      }
+      return { total, period, totalAll: schedules.length, periodAll };
+    }
+
+    function updatePeriodCompletionUI() {
+      const { doneCount, remainCount, completionRate } = getPeriodCompletionStats();
+      const viewName = viewMode === 'day' ? '일간' : viewMode === 'week' ? '주간' : '월간';
+      document.getElementById('period-completion-summary').innerHTML = `
+        <div class="completion-row">
+          <span>${viewName} 기간</span>
+          <span>
+            <span class="done-stat">완료 ${doneCount}건</span>
+            <span>·</span>
+            <span class="remain-stat">남음 ${remainCount}건</span>
+            <span class="rate-stat">(${completionRate}%)</span>
+          </span>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${completionRate}">
+          <div class="progress-fill" style="width: ${completionRate}%;"></div>
+        </div>
+      `;
+    }
+
+    function updateTagSummary() {
+      const counts = getTagCounts();
+      const bar = document.getElementById('tag-summary-bar');
+
+      const allChip = `
+        <button
+          type="button"
+          class="summary-chip ${selectedTagFilter === 'all' ? 'selected' : ''}"
+          onclick="toggleSummaryTagFilter('all')"
+          title="현재 기간 일정 ${counts.periodAll}건 / 전체 일정 ${counts.totalAll}건"
+        >
+          <span>전체</span>
+          <span class="summary-count">기간 ${counts.periodAll} / 전체 ${counts.totalAll}</span>
+        </button>
+      `;
+
+      const tagChips = TAG_KEYS.map((key) => {
+        const info = TAG_META[key];
+        const isSelected = selectedTagFilter === key;
+        return `
+          <button
+            type="button"
+            class="summary-chip ${info.className} ${isSelected ? 'selected' : ''}"
+            onclick="toggleSummaryTagFilter('${key}')"
+            title="${info.label} — 현재 기간 ${counts.period[key]}건 / 전체 ${counts.total[key]}건"
+          >
+            <span>${info.label}</span>
+            <span class="summary-count">기간 ${counts.period[key]} / 전체 ${counts.total[key]}</span>
+          </button>
+        `;
+      }).join('');
+
+      bar.innerHTML = allChip + tagChips;
+      updatePeriodCompletionUI();
+    }
+
+    window.toggleSummaryTagFilter = function(tagKey) {
+      const nextTag = (tagKey !== 'all' && selectedTagFilter === tagKey) ? 'all' : tagKey;
+      selectedTagFilter = nextTag;
+      document.getElementById('tag-filter').value = nextTag;
+      updateTagSummary();
+      updateStatusText();
+      render();
+    };
+
+    window.handleMiniTagDotClick = function(event, tagKey) {
+      event.stopPropagation();
+      window.toggleSummaryTagFilter(tagKey);
+    };
+
+    window.handleSearchInput = function(value) {
+      searchKeyword = value.trim().toLowerCase();
+      updateStatusText();
+      render();
+    };
+
+    window.handleTagFilterChange = function(value) {
+      selectedTagFilter = value || 'all';
+      updateTagSummary();
+      updateStatusText();
+      render();
+    };
+
+    window.handleHideDoneChange = function(checked) {
+      hideDone = Boolean(checked);
+      updateStatusText();
+      render();
+    };
+
+    window.resetFilters = function() {
+      searchKeyword = '';
+      selectedTagFilter = 'all';
+      hideDone = false;
+      document.getElementById('search-input').value = '';
+      document.getElementById('tag-filter').value = 'all';
+      document.getElementById('hide-done').checked = false;
+      updateTagSummary();
+      updateStatusText();
+      render();
+    };
+
+    function hasActiveFilter() {
+      return Boolean(searchKeyword) || selectedTagFilter !== 'all' || hideDone;
+    }
+
+    function getFilteredSchedules() {
+      return schedules.filter((s) => {
+        const itemTag = normalizeTag(s.tag);
+        if (hideDone && s.done) return false;
+        if (selectedTagFilter !== 'all' && itemTag !== selectedTagFilter) return false;
+        if (!searchKeyword) return true;
+
+        const tagLabel = TAG_META[itemTag].label;
+        const haystack = [
+          s.title || '',
+          tagLabel,
+          s.author || '',
+          s.date || '',
+          s.time || ''
+        ].join(' ').toLowerCase();
+
+        return haystack.includes(searchKeyword);
+      });
+    }
+
+    function updateStatusText(syncTimeText) {
+      if (syncTimeText) lastSyncLabel = syncTimeText;
+      const filteredCount = getFilteredSchedules().length;
+      const totalCount = schedules.length;
+      const { doneCount, remainCount, completionRate } = getPeriodCompletionStats();
+      const filterNote = hasActiveFilter()
+        ? `필터 적용 ${filteredCount}건 / 전체 ${totalCount}건`
+        : `총 ${totalCount}건`;
+      const periodNote = `현재 기간 완료 ${doneCount}건 · 남음 ${remainCount}건 (${completionRate}%)`;
+
+      document.getElementById('status-text').textContent =
+        `${lastSyncLabel} · ${filterNote} · ${periodNote}`;
+      document.getElementById('header-status-badge').textContent =
+        `${lastSyncLabel} | 기간 완료 ${doneCount} · 남음 ${remainCount} (${completionRate}%)`;
+    }
+
+    function updateFormModeUI() {
+      const panel = document.getElementById('form-panel');
+      const formTitle = document.getElementById('form-title');
+      const submitBtn = document.getElementById('submit-btn');
+      const cancelBtn = document.getElementById('cancel-edit-btn');
+
+      if (editingId) {
+        panel.classList.add('editing');
+        formTitle.textContent = '일정 수정 중';
+        submitBtn.textContent = '수정 내용 저장';
+        cancelBtn.style.display = 'inline-block';
+      } else {
+        panel.classList.remove('editing');
+        formTitle.textContent = '새 일정 등록';
+        submitBtn.textContent = '서버에 일정 저장';
+        cancelBtn.style.display = 'none';
+      }
+    }
+
+    window.startEdit = function(id) {
+      const target = schedules.find((s) => s.id === id);
+      if (!target) return;
+
+      editingId = id;
+      document.getElementById('date').value = target.date || toYMD(new Date());
+      document.getElementById('time').value = target.time || '';
+      document.getElementById('tag').value = normalizeTag(target.tag);
+      document.getElementById('author').value = target.author || '';
+      document.getElementById('title').value = target.title || '';
+      updateFormModeUI();
+      document.getElementById('title').focus();
+    };
+
+    window.cancelEdit = function() {
+      editingId = null;
+      document.getElementById('title').value = '';
+      document.getElementById('time').value = '';
+      document.getElementById('tag').value = 'work';
+      document.getElementById('author').value = '';
+      document.getElementById('date').value = toYMD(new Date());
+      updateFormModeUI();
+    };
+
+    window.setView = function(mode) {
+      viewMode = mode;
+      ['day', 'week', 'month'].forEach((m) => {
+        document.getElementById(`btn-${m}`).classList.toggle('active', m === mode);
+      });
+      updateTagSummary();
+      updateStatusText();
+      render();
+    };
+
+    window.openDayView = function(ymd) {
+      cursorDate = parseYMDToLocalDate(ymd);
+      if (!editingId) {
+        document.getElementById('date').value = toYMD(cursorDate);
+      }
+      window.setView('day');
+    };
+
+    window.goToday = function() {
+      cursorDate = new Date();
+      updateTagSummary();
+      updateStatusText();
+      render();
+    };
+
+    window.movePeriod = function(delta) {
+      if (viewMode === 'day') {
+        cursorDate.setDate(cursorDate.getDate() + delta);
+      } else if (viewMode === 'week') {
+        cursorDate.setDate(cursorDate.getDate() + delta * 7);
+      } else {
+        cursorDate.setMonth(cursorDate.getMonth() + delta);
+      }
+      updateTagSummary();
+      updateStatusText();
+      render();
+    };
+
+    // 수동 새로고침 및 실시간 리스너 연결
+    window.loadSchedules = async function() {
+      try {
+        const snapshot = await getDocs(schedulesCol);
+        schedules = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        updateTagSummary();
+        updateStatusText(`동기화 ${new Date().toLocaleTimeString('ko-KR')}`);
+        render();
+      } catch (err) {
+        console.error(err);
+        lastSyncLabel = '서버 연결 실패';
+        document.getElementById('status-text').textContent =
+          '서버 연결 실패: firebaseConfig 설정 및 Firestore 규칙을 확인하세요.';
+        document.getElementById('header-status-badge').textContent = '서버 연결 실패';
+      }
+    };
+
+    // 실시간 자동 동기화 (다른 사람이 수정하면 즉시 반영됨)
+    onSnapshot(schedulesCol, (snapshot) => {
+      schedules = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+      updateTagSummary();
+      updateStatusText(`실시간 연결됨 (${new Date().toLocaleTimeString('ko-KR')})`);
+      render();
+    }, (err) => {
+      console.error(err);
+      document.getElementById('status-text').textContent =
+        '실시간 연결 오류: firebaseConfig 값을 올바르게 입력했는지 확인하세요.';
+      document.getElementById('header-status-badge').textContent = '연결 오류';
+    });
+
+    window.handleSubmit = async function(e) {
+      e.preventDefault();
+      const payload = {
+        date: document.getElementById('date').value,
+        time: document.getElementById('time').value,
+        tag: normalizeTag(document.getElementById('tag').value),
+        author: document.getElementById('author').value.trim(),
+        title: document.getElementById('title').value.trim()
+      };
+      if (!payload.date || !payload.title) return;
+
+      try {
+        if (editingId) {
+          await updateDoc(doc(db, "schedules", editingId), payload);
+          window.cancelEdit();
+        } else {
+          await addDoc(schedulesCol, { ...payload, done: false });
+          document.getElementById('title').value = '';
+          document.getElementById('time').value = '';
+        }
+      } catch (err) {
+        alert("저장에 실패했습니다. Firebase 설정 및 네트워크를 확인해 주세요.");
+      }
+    };
+
+    window.toggleDone = async function(id, currentDone) {
+      await updateDoc(doc(db, "schedules", id), { done: !currentDone });
+    };
+
+    window.deleteSchedule = async function(id) {
+      if (editingId === id) window.cancelEdit();
+      await deleteDoc(doc(db, "schedules", id));
+    };
+
+    function byDate(ymd) {
+      return getFilteredSchedules()
+        .filter((s) => s.date === ymd)
+        .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+    }
+
+    function escapeRegExp(str) {
+      return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function highlightText(text) {
+      const safeText = escapeHtml(text);
+      if (!searchKeyword) return safeText;
+      const pattern = new RegExp(`(${escapeRegExp(escapeHtml(searchKeyword))})`, 'gi');
+      return safeText.replace(pattern, '<mark class="search-highlight">$1</mark>');
+    }
+
+    function renderEventCard(ev) {
+      const tagKey = normalizeTag(ev.tag);
+      const tagInfo = TAG_META[tagKey];
+      const meta = [ev.time, ev.author].filter(Boolean).join(' · ');
+      return `
+        <div class="event-item ${tagInfo.className} ${ev.done ? 'done' : ''}" onclick="event.stopPropagation()">
+          <div>
+            <div>
+              <span class="tag-badge ${tagInfo.className}">${highlightText(tagInfo.label)}</span>
+              <strong>${highlightText(ev.title)}</strong>
+            </div>
+            ${meta ? `<div class="event-meta">${highlightText(meta)}</div>` : ''}
+          </div>
+          <div class="event-actions" onclick="event.stopPropagation()">
+            <button type="button" onclick="startEdit('${ev.id}')">수정</button>
+            <button type="button" onclick="toggleDone('${ev.id}', ${Boolean(ev.done)})">${ev.done ? '취소' : '완료'}</button>
+            <button type="button" class="danger" onclick="deleteSchedule('${ev.id}')">삭제</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMiniWeekBar(selectedYmd, todayStr) {
+      const start = new Date(cursorDate);
+      start.setDate(start.getDate() - start.getDay());
+
+      const activeTagKey = selectedTagFilter !== 'all' && TAG_META[selectedTagFilter]
+        ? selectedTagFilter
+        : null;
+      const activeTagInfo = activeTagKey ? TAG_META[activeTagKey] : null;
+
+      const btns = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(start);
+        d.setDate(start.getDate() + i);
+        const ymd = toYMD(d);
+        const dowLabel = d.toLocaleDateString('ko-KR', { weekday: 'short' });
+        const isSelected = ymd === selectedYmd;
+        const isToday = ymd === todayStr;
+        const evs = byDate(ymd);
+        const { doneCount, remainCount, totalCount } = getDayCompletionSummary(evs);
+        const presentTags = new Set(evs.map((ev) => normalizeTag(ev.tag)));
+        const uniqueTags = TAG_KEYS.filter((key) => presentTags.has(key));
+        const dotsHtml = uniqueTags.length > 0
+          ? `<span class="mini-tag-dots">${uniqueTags.map((tagKey) => {
+              const tagInfo = TAG_META[tagKey];
+              const isTagSelected = selectedTagFilter === tagKey;
+              return `<button type="button" class="mini-tag-dot ${tagInfo.className} ${isTagSelected ? 'is-selected' : ''}" onclick="handleMiniTagDotClick(event, '${tagKey}')" title="${tagInfo.label} 필터 토글" aria-label="${tagInfo.label} 필터 토글"></button>`;
+            }).join('')}</span>`
+          : `<span class="mini-tag-dots" aria-hidden="true"></span>`;
+        const tagCountBadgeHtml = activeTagInfo
+          ? `<span class="mini-tag-count-badge ${activeTagInfo.className}" title="${activeTagInfo.label} 일정 ${totalCount}건">${escapeHtml(activeTagInfo.label)} ${totalCount}건</span>`
+          : '';
+        const badgeHtml = totalCount > 0
+          ? `<span class="mini-day-badge" title="완료 ${doneCount}건 · 남음 ${remainCount}건">완${doneCount} · 남${remainCount}</span>`
+          : `<span class="mini-day-badge">일정 없음</span>`;
+
+        btns.push(`
+          <button
+            type="button"
+            class="mini-day-btn ${isSelected ? 'active' : ''} ${isToday ? 'is-today' : ''}"
+            onclick="openDayView('${ymd}')"
+            title="${ymd} (${dowLabel})로 이동"
+          >
+            <span class="mini-day-top">
+              <span>${d.getDate()}일</span>
+              <span>(${dowLabel})</span>
+            </span>
+            ${dotsHtml}
+            ${tagCountBadgeHtml}
+            ${badgeHtml}
+          </button>
+        `);
+      }
+
+      const resetBtnHtml = activeTagInfo
+        ? `<button type="button" class="mini-tag-reset-btn" onclick="toggleSummaryTagFilter('all')" title="${activeTagInfo.label} 태그 필터 해제"><span>${escapeHtml(activeTagInfo.label)} 필터 해제</span><span aria-hidden="true">×</span></button>`
+        : '';
+
+      return `
+        <div class="mini-week-wrapper">
+          <div class="mini-week-toolbar">
+            <span class="mini-week-hint">날짜 클릭 시 이동 · 태그 점 클릭 시 필터 토글</span>
+            ${resetBtnHtml}
+          </div>
+          <div class="mini-week-bar" aria-label="현재 주 날짜 빠른 선택">${btns.join('')}</div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const container = document.getElementById('calendar-view');
+      const label = document.getElementById('period-label');
+      const todayStr = toYMD(new Date());
+
+      if (viewMode === 'day') {
+        const ymd = toYMD(cursorDate);
+        label.textContent = `${ymd} (${cursorDate.toLocaleDateString('ko-KR', { weekday: 'short' })})`;
+        const list = byDate(ymd);
+        container.innerHTML = `
+          ${renderMiniWeekBar(ymd, todayStr)}
+          <div class="day-list">
+            ${list.length ? list.map(renderEventCard).join('') : '<p style="color:var(--muted)">표시할 일정이 없습니다.</p>'}
+          </div>
+        `;
+      } else if (viewMode === 'week') {
+        const start = new Date(cursorDate);
+        start.setDate(start.getDate() - start.getDay());
+        const end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        label.textContent = `${toYMD(start)} ~ ${toYMD(end)}`;
+
+        const cols = [];
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(start);
+          d.setDate(start.getDate() + i);
+          const ymd = toYMD(d);
+          const evs = byDate(ymd);
+          const { doneCount, remainCount, totalCount } = getDayCompletionSummary(evs);
+          const countBadgeHtml = totalCount > 0
+            ? `<span class="day-counts" title="완료 ${doneCount}건 · 남음 ${remainCount}건"><span class="done-stat">완${doneCount}</span> · <span class="remain-stat">남${remainCount}</span></span>`
+            : '';
+          cols.push(`
+            <div
+              class="week-col"
+              onclick="openDayView('${ymd}')"
+              title="${ymd} 일간 보기"
+            >
+              <div class="week-col-head">
+                <span>${ymd.slice(5)} (${d.toLocaleDateString('ko-KR', { weekday: 'short' })})</span>
+                ${countBadgeHtml}
+              </div>
+              ${evs.map(renderEventCard).join('')}
+            </div>
+          `);
+        }
+        container.innerHTML = `<div class="week-grid">${cols.join('')}</div>`;
+      } else {
+        const year = cursorDate.getFullYear();
+        const month = cursorDate.getMonth();
+        label.textContent = `${year}년 ${month + 1}월`;
+
+        const firstDay = new Date(year, month, 1);
+        const startGrid = new Date(firstDay);
+        startGrid.setDate(firstDay.getDate() - firstDay.getDay());
+
+        const dows = ['일', '월', '화', '수', '목', '금', '토']
+          .map((d) => `<div class="dow">${d}</div>`)
+          .join('');
+
+        const cells = [];
+        for (let i = 0; i < 42; i++) {
+          const d = new Date(startGrid);
+          d.setDate(startGrid.getDate() + i);
+          const ymd = toYMD(d);
+          const isOther = d.getMonth() !== month;
+          const isToday = ymd === todayStr;
+          const evs = byDate(ymd);
+          const { doneCount, remainCount, totalCount } = getDayCompletionSummary(evs);
+          const countBadgeHtml = totalCount > 0
+            ? `<span class="day-counts" title="완료 ${doneCount}건 · 남음 ${remainCount}건"><span class="done-stat">완${doneCount}</span> · <span class="remain-stat">남${remainCount}</span></span>`
+            : '';
+
+          cells.push(`
+            <div
+              class="day-cell ${isOther ? 'other-month' : ''} ${isToday ? 'today' : ''}"
+              onclick="openDayView('${ymd}')"
+              title="${ymd} 일간 보기"
+            >
+              <div class="day-top-row">
+                <span class="day-num">${d.getDate()}</span>
+                ${countBadgeHtml}
+              </div>
+              ${evs.map(renderEventCard).join('')}
+            </div>
+          `);
+        }
+        container.innerHTML = `<div class="month-grid">${dows}${cells.join('')}</div>`;
+      }
+    }
+
+    updateTagSummary();
+  </script>
+</body>
+</html>
